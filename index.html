@@ -70,13 +70,14 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/
 const fmt = n => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
 const COLORS = { 'Vegetation loss': '#d7301f', 'Vegetation gain': '#1a9850' };
 
-Promise.all([fetch('data/meta.json').then(r => r.json()), fetch('data/change_polygons.geojson').then(r => r.json())])
+Promise.all([fetch('data/meta.json', { cache: 'no-cache' }).then(r => r.json()), fetch('data/change_polygons.geojson', { cache: 'no-cache' }).then(r => r.json())])
 .then(([meta, gj]) => {
+  const v = '?v=' + encodeURIComponent(meta.generated || '');
   const b = meta.image_bounds;
   map.fitBounds(b);
   map.createPane('imagery'); map.getPane('imagery').style.zIndex = 300;
-  const before = L.imageOverlay('data/before.jpg', b, { pane: 'imagery' }).addTo(map);
-  const after = L.imageOverlay('data/after.jpg', b, { pane: 'imagery' }).addTo(map);
+  const before = L.imageOverlay('data/before.jpg' + v, b, { pane: 'imagery' }).addTo(map);
+  const after = L.imageOverlay('data/after.jpg' + v, b, { pane: 'imagery' }).addTo(map);
   document.getElementById('fade').addEventListener('input', e => after.setOpacity(e.target.value / 100));
   document.getElementById('dBefore').textContent = meta.date_before;
   document.getElementById('dAfter').textContent = meta.date_after;
