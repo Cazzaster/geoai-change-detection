@@ -1,72 +1,82 @@
 # GeoAI Change Detection
 
-**Leveraging AI and cloud-native geospatial tools to detect land cover changes from Sentinel-2 satellite imagery.**
+**Map where vegetation changed between two years from free Sentinel-2 imagery, with a cloud-native Python pipeline
+that streams only the pixels it needs.**
 
-This project demonstrates an end-to-end GeoAI workflow:
-- Querying large-scale satellite data via **STAC** (SpatioTemporal Asset Catalog)
-- Efficiently accessing and processing **Cloud Optimized GeoTIFFs (COGs)** without downloading full files
-- Automated feature extraction and change detection
-- Interactive visualization in a lightweight web map using **Leaflet**
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Cazzaster/geoai-change-detection/blob/main/notebooks/change_detection.ipynb)
+&nbsp;**[▶ Interactive web map](https://cazzaster.github.io/geoai-change-detection/)**
 
-## 🚀 Features
+![Change polygons over the after-date NDVI](docs/change_polygons.png)
 
-- Public STAC search (Planetary Computer / AWS Earth Search)
-- Lazy loading of Sentinel-2 Level-2A COGs with `rasterio` / `rioxarray`
-- Simple yet effective change detection (NDVI differencing + optional ML classification)
-- Interactive web map that loads specific COG bands directly in the browser
-- Zero-cost hosting and execution (Google Colab + GitHub Pages)
+## Result (demo area: ~500 km² of farmland and rangeland in western Oklahoma, Aug 2023 → Aug 2024)
 
-## 🛠️ Tech Stack
+| | Areas ≥ 0.5 ha | Total |
+|---|---|---|
+| Vegetation loss | 144 | 1,157 ha |
+| Vegetation gain | 164 | 1,073 ha |
 
-- **Python**: `pystac-client`, `rasterio`, `rioxarray`, `geopandas`, `scikit-learn`
-- **Visualization**: Leaflet.js + georaster-layer-for-leaflet (or Leafmap in notebooks)
-- **Data**: Open Sentinel-2 L2A via public STAC catalogs
-- **Environment**: Google Colab (recommended) or Binder
+A raw per-pixel threshold on this area gives ~240,000 changed pixels scattered as tens of thousands of specks.
+Cloud masking, a same-season comparison and a minimum mapping unit turn that into ~300 clean, field-scale polygons,
+mostly center-pivot fields that were planted one year and fallow the next.
 
-## 📁 Project Structuregeoai-change-detection/
-├── notebooks/              # Jupyter notebooks (Colab-ready)
-│   └── change_detection.ipynb
-├── webmap/                 # Static web map files
-│   ├── index.html
-│   └── assets/
-├── README.md
-├── requirements.txt
-└── .gitignore (optional)
+## How it works
 
+1. **Search**: query the public [Earth Search](https://earth-search.aws.element84.com/v1) STAC catalog for
+   Sentinel-2 L2A scenes under 10% cloud.
+2. **Pick dates**: group scenes by date and keep the clearest date that covers *every* MGRS tile the AOI touches,
+   so an AOI on a tile seam isn't silently half-empty.
+3. **Stream**: open each band as a Cloud Optimized GeoTIFF and clip to the AOI before reading, so only a few MB come
+   over HTTP range requests instead of 10,980 × 10,980 px tiles. Mosaic across tiles.
+4. **Mask**: drop cloud, cloud-shadow, cirrus, saturated and no-data pixels using the Scene Classification Layer.
+5. **Compare**: NDVI for the *same season one year apart* (comparing June to September mostly measures the crop
+   cycle, not change), on an identical pixel grid.
+6. **Clean and vectorize**: threshold |ΔNDVI|, sieve out patches under 0.5 ha, label connected components, and
+   vectorize with area and mean ΔNDVI per polygon. Loss and gain are kept separate.
+7. **Publish**: GeoJSON (WGS84) plus before/after true-color images reprojected to Web Mercator, shown in a
+   Leaflet map with a before/after fader. Hosted free on GitHub Pages.
 
-## 📊 How It Works
+![NDVI before, after and difference](docs/ndvi_before_after.png)
 
-1. **Data Access** — Search and filter Sentinel-2 scenes using STAC.
-2. **Processing** — Compute spectral indices and detect changes between dates.
-3. **Output** — Generate GeoJSON of changed areas + ready-to-use COG URLs.
-4. **Visualization** — Load selected COGs directly into an interactive Leaflet map (partial loading via HTTP range requests).
+## Run it
 
-## 🖥️ Live Demo
+**Colab (no setup):** click the badge above and *Run all*. Takes a few minutes.
 
-→ **[View Interactive Web Map](https://cazzaster.github.io/geoai-change-detection/)**
+**Locally:**
 
-## 📓 Run the Notebook
+```bash
+pip install -r requirements.txt jupyter
+jupyter nbconvert --to notebook --execute notebooks/change_detection.ipynb --output-dir . 
+# or open it in Jupyter; run from the repo root so outputs land in data/
+python -m http.server 8000   # then open http://localhost:8000 to see the web map
+```
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/cazaster/geoai-change-detection/blob/main/notebooks/change_detection.ipynb)
+Change `BBOX`, the two seasons, `NDVI_THRESHOLD` or `MIN_AREA_HA` in the config cell to run anywhere Sentinel-2
+covers (global, 2017 on).
 
-*(The notebook link will work once you create the `notebooks/change_detection.ipynb` file)*
+## Repository
 
-## Getting Started
+```
+notebooks/change_detection.ipynb   the full pipeline, with outputs
+data/                              outputs the web map reads (GeoJSON, before/after JPGs, run metadata)
+index.html                         Leaflet web map (GitHub Pages)
+docs/                              figures for this README
+```
 
-1. Clone the repo or open directly in Google Colab
-2. Install dependencies: `pip install -r requirements.txt`
-3. Run the notebook to query STAC and generate change maps
-4. View the interactive web map via GitHub Pages
+## Tech
 
-## Future Enhancements
+Python · pystac-client · rioxarray / rasterio · GeoPandas · SciPy · Leaflet · STAC · COG · Sentinel-2 L2A ·
+GitHub Pages · Google Colab
 
-- Deep learning models for semantic segmentation
-- Multi-temporal analysis and before/after sliders
-- Automated report generation
+## Limitations and next steps
 
----
+- It finds *where* vegetation changed, not *why*. On farmland most year-over-year change is crop rotation or fallow;
+  telling that apart from real land conversion needs a classifier on top.
+- Two dates per comparison can catch a field just before or after harvest. Seasonal median composites or a full
+  time series would be more robust.
+- Next: classify the type of change (random forest or a small U-Net on the polygons) and validate against an
+  independent reference such as the USDA Cropland Data Layer.
 
-**Built as a professional portfolio project to showcase scalable GeoAI workflows using open data and cloud-optimized tools.**
+## Data credits
 
-Made with ❤️ for geospatial innovation.
-
+Contains modified Copernicus Sentinel-2 data (2023, 2024), accessed via Element 84 Earth Search on AWS.
+Web map basemap © Esri, Maxar, Earthstar Geographics.

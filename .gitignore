@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+extracted_notebook.py
+test_output_*
+
+# --- secrets (ai-projects standard, see ai-projects/SECURITY.md) ---
+.env
+.env.*
+!.env.example
+*token*.json
+*client_secret*.json
+*service_account*.json
+credentials/
+*.pem
+*.key

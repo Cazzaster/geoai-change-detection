@@ -1,0 +1,40 @@
+{
+  "bbox": [
+    -99.85,
+    35.15,
+    -99.6,
+    35.35
+  ],
+  "image_bounds": [
+    [
+      35.14847463987027,
+      -99.85216652695094
+    ],
+    [
+      35.35150601092569,
+      -99.59848172297372
+    ]
+  ],
+  "date_before": "2023-08-15",
+  "date_after": "2024-08-19",
+  "scenes_before": [
+    "S2B_14SMD_20230815_0_L2A",
+    "S2B_14SME_20230815_0_L2A"
+  ],
+  "scenes_after": [
+    "S2B_14SMD_20240819_0_L2A",
+    "S2B_14SME_20240819_0_L2A"
+  ],
+  "ndvi_threshold": 0.3,
+  "min_area_ha": 0.5,
+  "summary": {
+    "Vegetation gain": {
+      "polygons": 164,
+      "total_ha": 1073.3
+    },
+    "Vegetation loss": {
+      "polygons": 144,
+      "total_ha": 1157.01
+    }
+  }
+}
